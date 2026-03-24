@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>API 5CT Von Mises Triaxial Pipe Calculator</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --surface2: #22263a;
+      --border: #2e3352;
+      --accent: #4f8ef7;
+      --accent2: #7c4dff;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --text: #e2e8f0;
+      --text-dim: #7c8ba1;
+      --radius: 10px;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+      min-height: 100vh;
+      padding: 24px 16px;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 28px;
+    }
+
+    header h1 {
+      font-size: 1.6rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 4px;
+    }
+
+    header p {
+      color: var(--text-dim);
+      font-size: 0.85rem;
+    }
+
+    .layout {
+      max-width: 960px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    @media (max-width: 680px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+    }
+
+    .card-title {
+      font-size: 0.75rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 16px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .field {
+      margin-bottom: 14px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 0.8rem;
+      color: var(--text-dim);
+      margin-bottom: 5px;
+    }
+
+    .field label span.unit {
+      font-size: 0.72rem;
+      color: var(--accent2);
+      margin-left: 4px;
+    }
+
+    .field input, .field select {
+      width: 100%;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      font-size: 0.92rem;
+      padding: 8px 10px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .field input:focus, .field select:focus {
+      border-color: var(--accent);
+    }
+
+    .field input[readonly] {
+      color: var(--text-dim);
+      cursor: default;
+    }
+
+    .field select option { background: var(--surface2); }
+
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 6px;
+      margin-bottom: 14px;
+    }
+
+    .checkbox-row input[type="checkbox"] {
+      width: 16px; height: 16px;
+      accent-color: var(--accent);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .checkbox-row label {
+      font-size: 0.8rem;
+      color: var(--text-dim);
+      cursor: pointer;
+    }
+
+    button#calcBtn {
+      width: 100%;
+      margin-top: 6px;
+      padding: 11px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border: none;
+      border-radius: 8px;
+      color: #fff;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s;
+    }
+
+    button#calcBtn:hover { opacity: 0.88; }
+
+    /* Results */
+    .results-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .result-item {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+
+    .result-item .r-label {
+      font-size: 0.72rem;
+      color: var(--text-dim);
+      margin-bottom: 2px;
+    }
+
+    .result-item .r-value {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .result-item .r-unit {
+      font-size: 0.7rem;
+      color: var(--text-dim);
+      margin-left: 3px;
+    }
+
+    /* Gauge */
+    .gauge-wrap {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 12px;
+    }
+
+    .gauge-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 8px;
+    }
+
+    .gauge-label { font-size: 0.78rem; color: var(--text-dim); }
+
+    .gauge-pct {
+      font-size: 1.5rem;
+      font-weight: 700;
+    }
+
+    .gauge-bar-bg {
+      height: 12px;
+      background: var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+
+    .gauge-bar-fill {
+      height: 100%;
+      border-radius: 6px;
+      transition: width 0.5s ease, background 0.5s;
+    }
+
+    .verdict {
+      text-align: center;
+      font-size: 1.1rem;
+      font-weight: 700;
+      padding: 10px;
+      border-radius: 8px;
+      margin-top: 10px;
+    }
+
+    .verdict.pass {
+      background: rgba(34,197,94,0.12);
+      color: var(--success);
+      border: 1px solid rgba(34,197,94,0.3);
+    }
+
+    .verdict.warn {
+      background: rgba(245,158,11,0.12);
+      color: var(--warning);
+      border: 1px solid rgba(245,158,11,0.3);
+    }
+
+    .verdict.fail {
+      background: rgba(239,68,68,0.12);
+      color: var(--danger);
+      border: 1px solid rgba(239,68,68,0.3);
+    }
+
+    .stress-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+    }
+
+    .stress-table th, .stress-table td {
+      padding: 7px 10px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .stress-table th {
+      color: var(--text-dim);
+      font-weight: 500;
+    }
+
+    .stress-table td { color: var(--text); }
+    .stress-table tr:last-child td { border-bottom: none; }
+    .stress-table .highlight td { color: var(--accent); font-weight: 600; }
+
+    .pos { color: var(--success); }
+    .neg { color: var(--danger); }
+
+    .full-width {
+      grid-column: 1 / -1;
+    }
+
+    .placeholder {
+      color: var(--text-dim);
+      text-align: center;
+      padding: 40px 0;
+      font-size: 0.88rem;
+    }
+
+    .disclaimer {
+      grid-column: 1 / -1;
+      text-align: center;
+      color: var(--text-dim);
+      font-size: 0.72rem;
+      margin-top: 8px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>API 5CT Von Mises Triaxial Pipe Calculator</h1>
+  <p>Combined loading analysis per API 5CT / ISO 11960 — Thick-wall Lame equations at inner bore</p>
+</header>
+
+<div class="layout">
+
+  <!-- Left column: Inputs -->
+  <div>
+    <div class="card">
+      <div class="card-title">Pipe Geometry &amp; Grade</div>
+
+      <div class="row2">
+        <div class="field">
+          <label>Outer Diameter (OD) <span class="unit">in</span></label>
+          <input type="number" id="od" step="0.001" min="0" placeholder="e.g. 5.500" />
+        </div>
+        <div class="field">
+          <label>Inner Diameter (ID) <span class="unit">in</span></label>
+          <input type="number" id="id_val" step="0.001" min="0" placeholder="e.g. 4.778" />
+        </div>
+      </div>
+
+      <div class="row2">
+        <div class="field">
+          <label>Nominal Weight <span class="unit">lb/ft</span></label>
+          <input type="number" id="ppf" step="0.01" min="0" placeholder="e.g. 17.00" />
+        </div>
+        <div class="field">
+          <label>Wall Thickness <span class="unit">in (auto)</span></label>
+          <input type="number" id="wt" step="0.0001" readonly placeholder="calc from OD–ID" />
+        </div>
+      </div>
+
+      <div class="field">
+        <label>API 5CT Grade</label>
+        <select id="grade">
+          <option value="">-- Select Grade --</option>
+          <optgroup label="Group 1">
+            <option value="40000">H40 — Min. Yield 40,000 psi</option>
+          </optgroup>
+          <optgroup label="Group 2">
+            <option value="55000">J55 — Min. Yield 55,000 psi</option>
+            <option value="55000">K55 — Min. Yield 55,000 psi</option>
+          </optgroup>
+          <optgroup label="Group 3">
+            <option value="80000">N80 Type 1 — Min. Yield 80,000 psi</option>
+            <option value="80000">N80Q — Min. Yield 80,000 psi</option>
+            <option value="80000">L80 Type 1 — Min. Yield 80,000 psi</option>
+            <option value="80000">L80 9Cr — Min. Yield 80,000 psi</option>
+            <option value="80000">L80 13Cr — Min. Yield 80,000 psi</option>
+            <option value="95000">R95 — Min. Yield 95,000 psi</option>
+          </optgroup>
+          <optgroup label="Group 4">
+            <option value="90000">C90 — Min. Yield 90,000 psi</option>
+            <option value="95000">T95 — Min. Yield 95,000 psi</option>
+          </optgroup>
+          <optgroup label="Group 5">
+            <option value="110000">C110 — Min. Yield 110,000 psi</option>
+            <option value="110000">P110 — Min. Yield 110,000 psi</option>
+          </optgroup>
+          <optgroup label="Group 6">
+            <option value="125000">Q125 — Min. Yield 125,000 psi</option>
+          </optgroup>
+          <optgroup label="Custom">
+            <option value="custom">Custom Yield Strength...</option>
+          </optgroup>
+        </select>
+      </div>
+
+      <div class="field" id="customYieldField" style="display:none;">
+        <label>Custom Min. Yield Strength <span class="unit">psi</span></label>
+        <input type="number" id="customYield" step="1000" min="1000" placeholder="e.g. 130000" />
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:16px;">
+      <div class="card-title">Applied Loads</div>
+
+      <div class="field">
+        <label>Axial Load <span class="unit">lbf (tension +, compression −)</span></label>
+        <input type="number" id="axial" step="100" placeholder="e.g. 100000" />
+      </div>
+
+      <div class="row2">
+        <div class="field">
+          <label>Internal Pressure <span class="unit">psi</span></label>
+          <input type="number" id="pi" step="10" min="0" placeholder="e.g. 5000" />
+        </div>
+        <div class="field">
+          <label>External Pressure <span class="unit">psi</span></label>
+          <input type="number" id="pe" step="10" min="0" placeholder="e.g. 0" />
+        </div>
+      </div>
+
+      <div class="checkbox-row">
+        <input type="checkbox" id="closedEnd" checked />
+        <label for="closedEnd">Include closed-end pressure effect on axial stress (piston effect)</label>
+      </div>
+
+      <button id="calcBtn" onclick="calculate()">Calculate Von Mises Triaxial Load</button>
+    </div>
+  </div>
+
+  <!-- Right column: Results -->
+  <div>
+    <div class="card" id="resultsCard">
+      <div class="card-title">Results</div>
+      <div id="resultsContent" class="placeholder">Enter pipe parameters and loads, then press Calculate.</div>
+    </div>
+  </div>
+
+  <div class="disclaimer">
+    For engineering reference only. Always verify against applicable API 5CT edition, project specifications, and engineering judgement. Critical applications require qualified engineer review.
+  </div>
+</div>
+
+<script>
+  // Auto-compute wall thickness when OD or ID changes
+  ['od','id_val'].forEach(id => {
+    document.getElementById(id).addEventListener('input', () => {
+      const od = parseFloat(document.getElementById('od').value);
+      const idv = parseFloat(document.getElementById('id_val').value);
+      if (!isNaN(od) && !isNaN(idv) && od > idv) {
+        document.getElementById('wt').value = ((od - idv) / 2).toFixed(4);
+      } else {
+        document.getElementById('wt').value = '';
+      }
+    });
+  });
+
+  document.getElementById('grade').addEventListener('change', function() {
+    document.getElementById('customYieldField').style.display =
+      this.value === 'custom' ? '' : 'none';
+  });
+
+  function getYield() {
+    const sel = document.getElementById('grade');
+    if (sel.value === 'custom') return parseFloat(document.getElementById('customYield').value) || null;
+    return sel.value ? parseFloat(sel.value) : null;
+  }
+
+  function fmt(v, dec=2) {
+    if (!isFinite(v)) return '—';
+    return v.toLocaleString('en-US', {minimumFractionDigits: dec, maximumFractionDigits: dec});
+  }
+
+  function signClass(v) {
+    if (v > 50) return 'pos';
+    if (v < -50) return 'neg';
+    return '';
+  }
+
+  function calculate() {
+    const od  = parseFloat(document.getElementById('od').value);
+    const idv = parseFloat(document.getElementById('id_val').value);
+    const ppf = parseFloat(document.getElementById('ppf').value);
+    const Fa  = parseFloat(document.getElementById('axial').value) || 0;
+    const pi  = parseFloat(document.getElementById('pi').value)    || 0;
+    const pe  = parseFloat(document.getElementById('pe').value)    || 0;
+    const Yp  = getYield();
+    const closedEnd = document.getElementById('closedEnd').checked;
+
+    // --- Validation ---
+    const errors = [];
+    if (isNaN(od) || od <= 0) errors.push('Enter a valid OD.');
+    if (isNaN(idv) || idv <= 0) errors.push('Enter a valid ID.');
+    if (!isNaN(od) && !isNaN(idv) && idv >= od) errors.push('ID must be less than OD.');
+    if (!Yp || isNaN(Yp) || Yp <= 0) errors.push('Select a grade or enter a custom yield strength.');
+
+    if (errors.length) {
+      document.getElementById('resultsContent').innerHTML =
+        `<p style="color:var(--danger);text-align:center;padding:30px 0;">${errors.join('<br/>')}</p>`;
+      return;
+    }
+
+    // --- Geometry ---
+    const ro = od / 2;             // outer radius, in
+    const ri = idv / 2;            // inner radius, in
+    const t  = ro - ri;            // wall thickness, in
+    const ro2 = ro * ro;
+    const ri2 = ri * ri;
+    const As = Math.PI * (ro2 - ri2);  // metal cross-sectional area, in²
+    const Dri = ro2 - ri2;             // denominator for Lame
+
+    // --- Stresses at inner wall (most critical per API 5CT) ---
+    // Hoop (circumferential) stress — Lame thick-wall
+    const sigma_h = (pi * (ri2 + ro2) - 2 * pe * ro2) / Dri;
+
+    // Radial stress at inner wall
+    const sigma_r = -pi;
+
+    // Axial stress: mechanical + optional closed-end piston effect
+    const sigma_a_mech = Fa / As;
+    const sigma_a_end  = closedEnd ? (pi * ri2 - pe * ro2) / Dri : 0;
+    const sigma_a      = sigma_a_mech + sigma_a_end;
+
+    // --- Von Mises equivalent stress ---
+    const sigma_vme = Math.sqrt(
+      sigma_h * sigma_h +
+      sigma_a * sigma_a +
+      sigma_r * sigma_r -
+      sigma_h * sigma_a -
+      sigma_a * sigma_r -
+      sigma_h * sigma_r
+    );
+
+    // Utilization ratio
+    const util  = sigma_vme / Yp;
+    const utilPct = util * 100;
+
+    // --- Pipe capacities (reference) ---
+    const F_body_tension   = Yp * As;           // Pipe body tensile capacity, lbf
+    const P_burst          = 0.875 * 2 * Yp * t / od; // API Min. burst (Barlow × 87.5%), psi
+    const D_t_ratio = od / t;
+    let   P_collapse;  // Simplified: yield strength collapse (conservative for thick walls)
+    // API 5C3 collapse regime (simplified — yield strength collapse formula only)
+    P_collapse = 2 * Yp * (D_t_ratio - 1) / (D_t_ratio * D_t_ratio);
+
+    // --- Gauge color ---
+    let barColor, verdictClass, verdictText;
+    if (util < 0.80) {
+      barColor = 'var(--success)'; verdictClass = 'pass'; verdictText = 'PASS — Within safe operating limit';
+    } else if (util < 1.00) {
+      barColor = 'var(--warning)'; verdictClass = 'warn'; verdictText = 'CAUTION — Approaching yield limit';
+    } else {
+      barColor = 'var(--danger)'; verdictClass = 'fail'; verdictText = 'FAIL — Exceeds yield strength';
+    }
+
+    const barWidth = Math.min(util * 100, 100).toFixed(1);
+
+    document.getElementById('resultsContent').innerHTML = `
+      <div class="gauge-wrap">
+        <div class="gauge-header">
+          <span class="gauge-label">Von Mises Utilization (σ<sub>VME</sub> / Y<sub>p</sub>)</span>
+          <span class="gauge-pct" style="color:${barColor}">${utilPct.toFixed(1)}%</span>
+        </div>
+        <div class="gauge-bar-bg">
+          <div class="gauge-bar-fill" style="width:${barWidth}%;background:${barColor}"></div>
+        </div>
+      </div>
+
+      <div class="verdict ${verdictClass}">${verdictText}</div>
+
+      <div class="card-title" style="margin-top:18px;">Stress Components at Inner Wall</div>
+      <table class="stress-table">
+        <thead>
+          <tr><th>Stress</th><th>Symbol</th><th>Value (psi)</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Hoop (circumferential)</td>
+            <td>σ<sub>θ</sub></td>
+            <td class="${signClass(sigma_h)}">${fmt(sigma_h,0)}</td>
+          </tr>
+          <tr>
+            <td>Axial — mechanical</td>
+            <td>σ<sub>a,mech</sub></td>
+            <td class="${signClass(sigma_a_mech)}">${fmt(sigma_a_mech,0)}</td>
+          </tr>
+          ${closedEnd ? `<tr>
+            <td>Axial — pressure end cap</td>
+            <td>σ<sub>a,end</sub></td>
+            <td class="${signClass(sigma_a_end)}">${fmt(sigma_a_end,0)}</td>
+          </tr>` : ''}
+          <tr>
+            <td>Axial — total</td>
+            <td>σ<sub>a</sub></td>
+            <td class="${signClass(sigma_a)}"><strong>${fmt(sigma_a,0)}</strong></td>
+          </tr>
+          <tr>
+            <td>Radial</td>
+            <td>σ<sub>r</sub></td>
+            <td class="${signClass(sigma_r)}">${fmt(sigma_r,0)}</td>
+          </tr>
+          <tr class="highlight">
+            <td>Von Mises Equivalent</td>
+            <td>σ<sub>VME</sub></td>
+            <td>${fmt(sigma_vme,0)}</td>
+          </tr>
+          <tr>
+            <td>Min. Yield Strength</td>
+            <td>Y<sub>p</sub></td>
+            <td>${fmt(Yp,0)}</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="card-title" style="margin-top:18px;">Pipe Section Properties</div>
+      <div class="results-grid">
+        <div class="result-item">
+          <div class="r-label">Wall Thickness</div>
+          <div class="r-value">${fmt(t,4)} <span class="r-unit">in</span></div>
+        </div>
+        <div class="result-item">
+          <div class="r-label">Metal Area (A<sub>s</sub>)</div>
+          <div class="r-value">${fmt(As,4)} <span class="r-unit">in²</span></div>
+        </div>
+        <div class="result-item">
+          <div class="r-label">D/t Ratio</div>
+          <div class="r-value">${fmt(D_t_ratio,2)}</div>
+        </div>
+        ${!isNaN(ppf) ? `<div class="result-item">
+          <div class="r-label">Nominal Weight</div>
+          <div class="r-value">${fmt(ppf,2)} <span class="r-unit">lb/ft</span></div>
+        </div>` : ''}
+      </div>
+
+      <div class="card-title">Reference Pipe Body Ratings (API 5CT)</div>
+      <div class="results-grid">
+        <div class="result-item">
+          <div class="r-label">Tensile Capacity</div>
+          <div class="r-value">${fmt(F_body_tension,0)} <span class="r-unit">lbf</span></div>
+        </div>
+        <div class="result-item">
+          <div class="r-label">Min. Internal Yield Pressure<br/><span style="font-size:0.65rem;color:var(--text-dim)">Barlow × 87.5% wall tol.</span></div>
+          <div class="r-value">${fmt(P_burst,0)} <span class="r-unit">psi</span></div>
+        </div>
+        <div class="result-item">
+          <div class="r-label">Yield Strength Collapse<br/><span style="font-size:0.65rem;color:var(--text-dim)">API 5C3 simplified</span></div>
+          <div class="r-value">${fmt(P_collapse,0)} <span class="r-unit">psi</span></div>
+        </div>
+        <div class="result-item">
+          <div class="r-label">Net Axial Load Applied</div>
+          <div class="r-value class="${signClass(Fa)}">${fmt(Fa,0)} <span class="r-unit">lbf</span></div>
+        </div>
+      </div>
+    `;
+  }
+</script>
+</body>
+</html>
