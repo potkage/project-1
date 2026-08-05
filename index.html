@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cementing Volume Calculator</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<div id="app">
+  <header>
+    <div style="display:flex;align-items:center;gap:12px">
+      <h1>⛽ Cementing Volume Calculator</h1>
+      <span class="sub">API Imperial Units &nbsp;|&nbsp; Liner &amp; Casing Jobs</span>
+    </div>
+    <span class="sub">Drag TOC &amp; Lead/Tail handles on schematic to update volumes</span>
+  </header>
+
+  <div class="main-body">
+    <!-- Left: well schematic + pressure chart -->
+    <div id="schematic-col">
+      <svg id="well-svg" width="200" height="600"
+           style="display:block;flex-shrink:0"></svg>
+      <canvas id="pressure-canvas" width="180" height="600"
+              style="display:block;flex-shrink:0"></canvas>
+    </div>
+
+    <!-- Right: tabs -->
+    <div id="content-col">
+      <nav id="tab-nav"></nav>
+      <div id="tab-content"></div>
+    </div>
+  </div>
+</div>
+
+<script src="js/data.js"></script>
+<script src="js/calculations.js"></script>
+<script src="js/schematic.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
