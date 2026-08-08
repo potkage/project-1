@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WellSketch — Trajectory & Well Schematic</title>
+<style>
+  :root{
+    --ink:#1f2937; --steel:#6b7280; --steel-lt:#c3c8cf; --line:#dfe3e8;
+    --panel:#f7f8f9; --blue:#1d6fb8; --blue-dk:#14507f; --amber:#b45309;
+    --red:#b91c1c; --green:#15803d; --cem:#8a7f66; --bg:#ffffff;
+    --mono:"SF Mono",ui-monospace,Menlo,Consolas,monospace;
+    --sans:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 var(--sans)}
+  header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 16px;border-bottom:2px solid var(--ink)}
+  header h1{font-size:17px;margin:0 12px 0 0;letter-spacing:.5px}
+  header h1 span{color:var(--blue)}
+  .ctl{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--steel)}
+  .ctl input[type=number],.ctl input[type=text],.ctl select{font:12px var(--mono);padding:3px 5px;border:1px solid var(--line);border-radius:3px;color:var(--ink)}
+  .ctl input[type=number]{width:72px}
+  button{font:12px var(--sans);padding:4px 10px;border:1px solid var(--steel);background:#fff;border-radius:3px;cursor:pointer;color:var(--ink)}
+  button:hover{border-color:var(--blue);color:var(--blue)}
+  button.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+  button.primary:hover{background:var(--blue-dk)}
+  button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+  #warnings{margin:8px 16px 0;padding:7px 12px;border:1px solid #f3d9a4;background:#fdf6e7;color:var(--amber);font-size:12px;border-radius:4px;display:none;white-space:pre-line}
+  main{display:flex;flex-wrap:wrap;gap:14px;padding:14px 16px}
+  .pane{flex:1 1 460px;min-width:340px;border:1px solid var(--line);border-radius:5px;background:#fff;display:flex;flex-direction:column}
+  .pane-head{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--panel)}
+  .pane-head h2{font-size:12px;margin:0;text-transform:uppercase;letter-spacing:1.2px;color:var(--steel)}
+  .pane-head .sp{flex:1}
+  .seg{display:inline-flex;border:1px solid var(--steel);border-radius:3px;overflow:hidden}
+  .seg button{border:0;border-radius:0;padding:3px 9px}
+  .seg button.on{background:var(--ink);color:#fff}
+  .svgwrap{padding:6px;overflow:auto}
+  svg{display:block;background:#fff}
+  svg text{font-family:var(--mono)}
+  .tblwrap{overflow-x:auto;border-top:1px solid var(--line)}
+  table{border-collapse:collapse;width:100%;font-size:12px}
+  th{font:600 10.5px var(--sans);text-transform:uppercase;letter-spacing:.6px;color:var(--steel);background:var(--panel);padding:5px 6px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+  td{padding:2px 4px;border-bottom:1px solid #f0f2f4}
+  td input,td select{width:100%;min-width:56px;border:1px solid transparent;background:transparent;font:12px var(--mono);padding:3px 4px;border-radius:2px;color:var(--ink)}
+  td select{font-family:var(--sans)}
+  td input:hover,td select:hover{border-color:var(--line)}
+  td input:focus,td select:focus{border-color:var(--blue);background:#fff;outline:none}
+  td.ro{font:12px var(--mono);color:var(--steel);white-space:nowrap;text-align:right;padding-right:8px}
+  td .rowbtn{padding:1px 6px;font-size:11px;border-color:var(--line);color:var(--steel)}
+  td .rowbtn:hover{color:var(--red);border-color:var(--red)}
+  .tbl-foot{padding:6px 10px;display:flex;gap:8px;align-items:center;font-size:11px;color:var(--steel)}
+  .legend{display:flex;flex-wrap:wrap;gap:12px;padding:4px 12px 8px;font-size:10.5px;color:var(--steel);font-family:var(--mono)}
+  .legend i{display:inline-block;width:14px;height:8px;margin-right:4px;vertical-align:-1px}
+  footer{padding:6px 16px 14px;font-size:11px;color:var(--steel-lt)}
+  @media print{
+    header .ctl,header button,.pane-head,.tblwrap,.tbl-foot,#warnings,footer{display:none!important}
+    main{display:block}
+    .pane{page-break-inside:avoid;border:none;margin-bottom:10mm}
+  }
+  @media (prefers-reduced-motion:no-preference){ button{transition:border-color .12s,color .12s,background .12s} }
+</style>
+</head>
+<body>
+<header>
+  <h1>Well<span>Sketch</span></h1>
+  <div class="ctl">Well <input type="text" id="wellName" value="DEMO-1 (Subsea)" style="width:150px"></div>
+  <div class="ctl">Type
+    <select id="wellType">
+      <option value="subsea">Subsea</option>
+      <option value="surface">Surface (platform / land)</option>
+    </select>
+  </div>
+  <div class="ctl" id="wdCtl">Water depth (ft) <input type="number" id="waterDepth" value="3600" step="10" min="0"></div>
+  <div class="ctl" id="riserCtl"><label><input type="checkbox" id="riser" checked> Riser</label></div>
+  <div class="ctl">VS azimuth <input type="number" id="vsAzi" placeholder="auto" step="1" style="width:60px"> °</div>
+  <div class="ctl">Depth labels
+    <select id="depthRef"><option value="md">MD (TVD)</option><option value="tvd">TVD (MD)</option></select>
+  </div>
+  <span style="flex:1"></span>
+  <button id="btnJsonOut">Save JSON</button>
+  <button id="btnJsonIn">Load JSON</button>
+  <input type="file" id="fileIn" accept=".json" style="display:none">
+  <button id="btnPrint">Print</button>
+</header>
+<div id="warnings"></div>
+<main>
+  <!-- ============ TRAJECTORY PANE ============ -->
+  <section class="pane" id="paneTraj">
+    <div class="pane-head">
+      <h2>Directional trajectory</h2>
+      <div class="seg" id="trajSeg">
+        <button data-v="vs" class="on">Vertical section</button>
+        <button data-v="plan">Plan view</button>
+      </div>
+      <span class="sp"></span>
+      <button data-export="svg" data-target="svgTraj">SVG</button>
+      <button data-export="png" data-target="svgTraj">PNG</button>
+    </div>
+    <div class="svgwrap"><svg id="svgTraj" width="640" height="560"></svg></div>
+    <div class="legend">
+      <span><i style="background:var(--green)"></i>DLS &lt;3°/100ft</span>
+      <span><i style="background:#d97706"></i>3–6</span>
+      <span><i style="background:var(--red)"></i>&gt;6</span>
+      <span><i style="background:var(--blue)"></i>casing shoe</span>
+    </div>
+    <div class="tblwrap">
+      <table id="tblSurvey">
+        <thead><tr>
+          <th>MD ft</th><th>Inc °</th><th>Azi °</th>
+          <th>TVD ft</th><th>N/S ft</th><th>E/W ft</th><th>VS ft</th><th>DLS °/100ft</th><th></th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div class="tbl-foot">
+      <button id="addSurvey">+ Station</button>
+      <span>Paste tab-separated MD / Inc / Azi from Excel anywhere in the table. Rows auto-sort by MD. Minimum curvature.</span>
+    </div>
+  </section>
+
+  <!-- ============ SCHEMATIC PANE ============ -->
+  <section class="pane" id="paneSchem">
+    <div class="pane-head">
+      <h2>Well schematic</h2>
+      <div class="seg" id="schemSeg">
+        <button data-v="traj" class="on">Along trajectory</button>
+        <button data-v="stick">Stick (MD)</button>
+      </div>
+      <span class="sp"></span>
+      <button data-export="svg" data-target="svgSchem">SVG</button>
+      <button data-export="png" data-target="svgSchem">PNG</button>
+    </div>
+    <div class="svgwrap"><svg id="svgSchem" width="640" height="760"></svg></div>
+    <div class="legend">
+      <span><i style="background:repeating-linear-gradient(45deg,#8a7f66 0 2px,#fff 2px 5px)"></i>cement</span>
+      <span><i style="background:#4b5563"></i>casing / tubing</span>
+      <span><i style="border-top:2px dashed var(--steel);height:0"></i>open hole</span>
+      <span>▲ shoe &nbsp; ▪ liner hanger &nbsp; ǁ perforations</span>
+    </div>
+    <div class="tblwrap">
+      <table id="tblStrings">
+        <thead><tr>
+          <th>String</th><th>Type</th><th>OD in</th><th>Hole in</th><th>Hanger</th>
+          <th>Top MD</th><th>Shoe MD</th><th>TOC MD</th><th>Comment</th><th></th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div class="tbl-foot">
+      <button id="addString">+ String</button>
+      <span>Top of hanger = hang-off depth. Liner detected when top &gt; wellhead datum.</span>
+    </div>
+  </section>
+</main>
+<footer id="stamp"></footer>
+
+<script>
+"use strict";
+/* ================= STATE ================= */
+const D2R = Math.PI/180;
+const state = {
+  wellName:"DEMO-1 (Subsea)",
+  wellType:"subsea", waterDepth:3600, riser:true,
+  vsAzi:null, depthRef:"md", trajView:"vs", schemMode:"traj",
+  surveys:[
+    {md:0,inc:0,azi:125},{md:2000,inc:0,azi:125},{md:3600,inc:0,azi:125},
+    {md:4900,inc:0,azi:125},{md:5600,inc:15,azi:125},{md:6200,inc:30,azi:125},
+    {md:6900,inc:45,azi:125},{md:7500,inc:60,azi:125},{md:8200,inc:75,azi:125},
+    {md:8700,inc:87,azi:125},{md:9000,inc:90,azi:125},{md:10500,inc:90,azi:125},
+    {md:12000,inc:90,azi:125}
+  ],
+  strings:[
+    {name:"36\" Conductor",type:"conductor",od:36,hole:42,hanger:"mudline",top:3600,shoe:3870,toc:3600,comment:"Jetted"},
+    {name:"20\" Surface",type:"surface",od:20,hole:26,hanger:"wellhead",top:3600,shoe:4750,toc:3600,comment:"18-3/4\" HP housing"},
+    {name:"13-3/8\" Intermediate",type:"intermediate",od:13.375,hole:17.5,hanger:"wellhead",top:3600,shoe:6900,toc:5600,comment:""},
+    {name:"9-5/8\" Production",type:"production",od:9.625,hole:12.25,hanger:"wellhead",top:3600,shoe:8850,toc:7200,comment:""},
+    {name:"7\" Liner",type:"liner",od:7,hole:8.5,hanger:"liner",top:8350,toc:8350,shoe:11650,comment:"Versaflex ELH"},
+    {name:"4-1/2\" Tubing",type:"tubing",od:4.5,hole:null,hanger:"tubing",top:3600,shoe:8050,toc:null,comment:"Packer @ 8,050 ft"}
+  ]
+};
+const HANGERS={mudline:"Mudline",wellhead:"Wellhead",liner:"Liner hanger",tieback:"Tieback",tubing:"Tubing hanger"};
+const TYPES=["conductor","surface","intermediate","production","liner","tubing"];
+
+/* ============ MINIMUM CURVATURE ============ */
+function computeStations(){
+  const s=[...state.surveys].filter(r=>isFinite(r.md)).sort((a,b)=>a.md-b.md);
+  const out=[]; let tvd=0,ns=0,ew=0;
+  for(let i=0;i<s.length;i++){
+    const c=s[i];
+    if(i===0){ out.push({...c,tvd:0,ns:0,ew:0,dls:0}); continue; }
+    const p=s[i-1], dmd=c.md-p.md;
+    const i1=p.inc*D2R,i2=c.inc*D2R,a1=p.azi*D2R,a2=c.azi*D2R;
+    let cosb=Math.cos(i2-i1)-Math.sin(i1)*Math.sin(i2)*(1-Math.cos(a2-a1));
+    cosb=Math.min(1,Math.max(-1,cosb));
+    const b=Math.acos(cosb);
+    const rf=b<1e-9?1:(2/b)*Math.tan(b/2);
+    tvd+=dmd/2*rf*(Math.cos(i1)+Math.cos(i2));
+    ns +=dmd/2*rf*(Math.sin(i1)*Math.cos(a1)+Math.sin(i2)*Math.cos(a2));
+    ew +=dmd/2*rf*(Math.sin(i1)*Math.sin(a1)+Math.sin(i2)*Math.sin(a2));
+    out.push({...c,tvd,ns,ew,dls:dmd>0? b/D2R/dmd*100 :0});
+  }
+  const vsA=(state.vsAzi==null?(out.length?out[out.length-1].azi:0):state.vsAzi)*D2R;
+  out.forEach(r=>r.vs=r.ns*Math.cos(vsA)+r.ew*Math.sin(vsA));
+  return out;
+}
+/* dense resample for smooth drawing */
+function resample(st,step=50){
+  if(st.length<2)return st.map(r=>({...r}));
+  const out=[{...st[0]}];
+  for(let i=1;i<st.length;i++){
+    const p=st[i-1],c=st[i],dmd=c.md-p.md;
+    const n=Math.max(1,Math.ceil(dmd/step));
+    let tvd=p.tvd,ns=p.ns,ew=p.ew;
+    for(let k=1;k<=n;k++){
+      const f0=(k-1)/n,f1=k/n;
+      const iA=(p.inc+(c.inc-p.inc)*f0)*D2R,iB=(p.inc+(c.inc-p.inc)*f1)*D2R;
+      const aA=(p.azi+(c.azi-p.azi)*f0)*D2R,aB=(p.azi+(c.azi-p.azi)*f1)*D2R;
+      const d=dmd/n;
+      let cosb=Math.cos(iB-iA)-Math.sin(iA)*Math.sin(iB)*(1-Math.cos(aB-aA));
+      cosb=Math.min(1,Math.max(-1,cosb));
+      const b=Math.acos(cosb), rf=b<1e-9?1:(2/b)*Math.tan(b/2);
+      tvd+=d/2*rf*(Math.cos(iA)+Math.cos(iB));
+      ns +=d/2*rf*(Math.sin(iA)*Math.cos(aA)+Math.sin(iB)*Math.cos(aB));
+      ew +=d/2*rf*(Math.sin(iA)*Math.sin(aA)+Math.sin(iB)*Math.sin(aB));
+      out.push({md:p.md+dmd*f1,inc:p.inc+(c.inc-p.inc)*f1,azi:p.azi+(c.azi-p.azi)*f1,tvd,ns,ew,dls:c.dls});
+    }
+  }
+  const vsA=(state.vsAzi==null?st[st.length-1].azi:state.vsAzi)*D2R;
+  out.forEach(r=>r.vs=r.ns*Math.cos(vsA)+r.ew*Math.sin(vsA));
+  return out;
+}
+function interpAt(path,md,key){ /* linear on dense path */
+  if(!path.length)return 0;
+  if(md<=path[0].md)return path[0][key];
+  for(let i=1;i<path.length;i++){
+    if(md<=path[i].md){
+      const p=path[i-1],c=path[i],f=(md-p.md)/Math.max(1e-9,c.md-p.md);
+      return p[key]+(c[key]-p[key])*f;
+    }
+  }
+  return path[path.length-1][key];
+}
+function mdToTvd(st,md){return interpAt(st,md,"tvd");}
+const fmt=n=>isFinite(n)?Math.round(n).toLocaleString("en-US"):"—";
+function depthLbl(st,md){
+  const t=mdToTvd(st,md);
+  return state.depthRef==="md"
+    ? fmt(md)+" ft MD ("+fmt(t)+" TVD)"
+    : fmt(t)+" ft TVD ("+fmt(md)+" MD)";
+}
+function dlsColor(d){return d>6?"#b91c1c":d>3?"#d97706":"#15803d";}
+
+/* ============ SVG HELPERS ============ */
+const NS="http://www.w3.org/2000/svg";
+function el(tag,attrs,parent){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(parent)parent.appendChild(e);return e;}
+function txt(parent,x,y,str,attrs={}){const t=el("text",{x,y,"font-size":attrs.fs||10,fill:attrs.fill||"#6b7280","text-anchor":attrs.anchor||"start",...(attrs.extra||{})},parent);t.textContent=str;return t;}
+function poly(pts){return pts.map(p=>p[0].toFixed(1)+","+p[1].toFixed(1)).join(" ");}
+function offsetPolyline(pts,w){ /* screen-space normal offset */
+  const out=[];
+  for(let i=0;i<pts.length;i++){
+    const a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)];
+    let dx=b[0]-a[0],dy=b[1]-a[1];const L=Math.hypot(dx,dy)||1;
+    out.push([pts[i][0]+(-dy/L)*w, pts[i][1]+(dx/L)*w]);
+  }
+  return out;
+}
+
+/* ============ TRAJECTORY PLOT ============ */
+function drawTraj(){
+  const svg=document.getElementById("svgTraj");
+  svg.innerHTML="";
+  const st=computeStations(); if(st.length<2){txt(svg,20,30,"Add at least two survey stations.");return;}
+  const dense=resample(st);
+  const W=+svg.getAttribute("width"),H=+svg.getAttribute("height");
+  const M={l:64,r:24,t:30,b:44};
+  const planView=state.trajView==="plan";
+  const xs=dense.map(p=>planView?p.ew:p.vs), ys=dense.map(p=>planView?p.ns:p.tvd);
+  let x0=Math.min(0,...xs),x1=Math.max(10,...xs),y0=Math.min(0,...ys),y1=Math.max(10,...ys);
+  const padX=(x1-x0)*0.06+5,padY=(y1-y0)*0.06+5;x0-=padX;x1+=padX;y0-=padY;y1+=padY;
+  let sx=(W-M.l-M.r)/(x1-x0), sy=(H-M.t-M.b)/(y1-y0);
+  if(planView){const s=Math.min(sx,sy);sx=sy=s;} /* equal scale in plan */
+  const X=v=>M.l+(v-x0)*sx;
+  const Y=v=>planView? H-M.b-(v-y0)*sy : M.t+(v-y0)*sy; /* TVD down, North up */
+  /* grid */
+  const nice=r=>{const raw=r/6,p=Math.pow(10,Math.floor(Math.log10(raw)));const c=raw/p;return (c<1.5?1:c<3.5?2:c<7.5?5:10)*p;};
+  const gx=nice(x1-x0),gy=nice(y1-y0);
+  for(let v=Math.ceil(x0/gx)*gx;v<=x1;v+=gx){
+    el("line",{x1:X(v),x2:X(v),y1:M.t,y2:H-M.b,stroke:"#eef0f2"},svg);
+    txt(svg,X(v),H-M.b+14,fmt(v),{anchor:"middle",fs:9});
+  }
+  for(let v=Math.ceil(y0/gy)*gy;v<=y1;v+=gy){
+    el("line",{y1:Y(v),y2:Y(v),x1:M.l,x2:W-M.r,stroke:"#eef0f2"},svg);
+    txt(svg,M.l-6,Y(v)+3,fmt(v),{anchor:"end",fs:9});
+  }
+  el("rect",{x:M.l,y:M.t,width:W-M.l-M.r,height:H-M.t-M.b,fill:"none",stroke:"#c3c8cf"},svg);
+  txt(svg,W/2,H-8,planView?"E/W departure, ft":"Vertical section, ft",{anchor:"middle",fs:10,fill:"#1f2937"});
+  const yl=txt(svg,0,0,planView?"N/S, ft":"TVD, ft",{anchor:"middle",fs:10,fill:"#1f2937"});
+  yl.setAttribute("transform","translate(14,"+(H/2)+") rotate(-90)");
+  txt(svg,M.l,M.t-10,state.wellName+" — "+(planView?"Plan view":"Vertical section (azi "+fmt(state.vsAzi==null?st[st.length-1].azi:state.vsAzi)+"°)"),{fs:11,fill:"#1f2937"});
+  /* path colored by DLS */
+  for(let i=1;i<dense.length;i++){
+    const p=dense[i-1],c=dense[i];
+    el("line",{x1:X(planView?p.ew:p.vs),y1:Y(planView?p.ns:p.tvd),
+               x2:X(planView?c.ew:c.vs),y2:Y(planView?c.ns:c.tvd),
+               stroke:dlsColor(c.dls),"stroke-width":2.4,"stroke-linecap":"round"},svg);
+  }
+  /* stations */
+  st.forEach(r=>{
+    const c=el("circle",{cx:X(planView?r.ew:r.vs),cy:Y(planView?r.ns:r.tvd),r:3,fill:"#fff",stroke:"#6b7280","stroke-width":1.2},svg);
+    el("title",{},c).textContent=`MD ${fmt(r.md)}  Inc ${r.inc.toFixed(1)}°  Azi ${r.azi.toFixed(1)}°\nTVD ${fmt(r.tvd)}  DLS ${r.dls.toFixed(2)}°/100ft`;
+  });
+  /* KOP / EOB */
+  const kop=st.find(r=>r.inc>5), maxInc=Math.max(...st.map(r=>r.inc));
+  const eob=maxInc>30? st.find(r=>r.inc>=maxInc-1):null;
+  [[kop,"KOP"],[eob,"EOB"]].forEach(([r,lab])=>{
+    if(!r)return;
+    const x=X(planView?r.ew:r.vs),y=Y(planView?r.ns:r.tvd);
+    el("circle",{cx:x,cy:y,r:4.5,fill:"none",stroke:"#1f2937","stroke-width":1.5},svg);
+    txt(svg,x+8,y-6,lab+" "+fmt(r.md)+" ft",{fs:9.5,fill:"#1f2937"});
+  });
+  /* casing shoes */
+  state.strings.filter(s=>isFinite(s.shoe)&&s.type!=="tubing").forEach(s=>{
+    const px=interpAt(dense,s.shoe,planView?"ew":"vs"),py=interpAt(dense,s.shoe,planView?"ns":"tvd");
+    const x=X(px),y=Y(py);
+    el("polygon",{points:poly([[x-5,y-5],[x+5,y-5],[x,y+4]]),fill:"#1d6fb8"},svg);
+    txt(svg,x+7,y+4,s.od+"\"",{fs:9,fill:"#1d6fb8"});
+  });
+  if(planView){ /* north arrow */
+    const nx=W-M.r-26,ny=M.t+30;
+    el("line",{x1:nx,y1:ny+14,x2:nx,y2:ny-10,stroke:"#1f2937","stroke-width":1.5},svg);
+    el("polygon",{points:poly([[nx-4,ny-6],[nx+4,ny-6],[nx,ny-14]]),fill:"#1f2937"},svg);
+    txt(svg,nx,ny+26,"N",{anchor:"middle",fs:10,fill:"#1f2937"});
+  }
+}
+
+/* ============ SCHEMATIC ============ */
+const halfW=od=>5+od*1.05; /* radial exaggeration */
+function drawSchem(){
+  const svg=document.getElementById("svgSchem");
+  svg.innerHTML="";
+  const st=computeStations(); if(st.length<2){txt(svg,20,30,"Add survey data first.");return;}
+  const dense=resample(st);
+  const W=+svg.getAttribute("width"),H=+svg.getAttribute("height");
+  const M={l:70,r:210,t:70,b:30};
+  const defs=el("defs",{},svg);
+  const pat=el("pattern",{id:"cem",width:6,height:6,patternUnits:"userSpaceOnUse",patternTransform:"rotate(45)"},defs);
+  el("rect",{width:6,height:6,fill:"#fff"},pat);
+  el("line",{x1:0,y1:0,x2:0,y2:6,stroke:"#8a7f66","stroke-width":1.6},pat);
+
+  const stick=state.schemMode==="stick";
+  const subsea=state.wellType==="subsea";
+  const wd=subsea?Math.max(0,+state.waterDepth||0):0;
+  const wellheadMd = subsea? (interpFindMdAtTvd(st,wd) ?? wd) : 0;
+
+  /* geometry source: (x=vs,y=tvd) or (x=0,y=md) */
+  const path = stick
+    ? dense.map(p=>({md:p.md,gx:0,gy:p.md}))
+    : dense.map(p=>({md:p.md,gx:p.vs,gy:p.tvd}));
+  const xs=path.map(p=>p.gx),ys=path.map(p=>p.gy);
+  let x0=Math.min(0,...xs),x1=Math.max(1,...xs),y1=Math.max(...ys);
+  const spanX=Math.max(60,x1-x0);
+  const sy=(H-M.t-M.b)/y1;
+  const sx=Math.min(sy,(W-M.l-M.r)/spanX);
+  const X=v=>M.l+70+(v-x0)*sx, Y=v=>M.t+v*sy;
+  const scr=path.map(p=>[X(p.gx),Y(p.gy)]);
+  const scrAt=md=>{
+    const gx=interpAt(path,md,"gx"),gy=interpAt(path,md,"gy");
+    return [X(gx),Y(gy)];
+  };
+  const sub=(a,b)=>{const r=[];path.forEach((p,i)=>{if(p.md>=a-1e-6&&p.md<=b+1e-6)r.push(scr[i]);});
+    if(r.length<2){r.length=0;r.push(scrAt(a),scrAt(b));}return r;};
+
+  /* depth ruler (TVD in trajectory mode, MD in stick mode) */
+  const nice=r=>{const raw=r/8,p=Math.pow(10,Math.floor(Math.log10(raw)));const c=raw/p;return (c<1.5?1:c<3.5?2:c<7.5?5:10)*p;};
+  const g=nice(y1);
+  for(let v=0;v<=y1;v+=g){
+    el("line",{x1:M.l-4,x2:M.l+2,y1:Y(v),y2:Y(v),stroke:"#9aa0a6"},svg);
+    txt(svg,M.l-8,Y(v)+3,fmt(v),{anchor:"end",fs:9});
+  }
+  el("line",{x1:M.l,x2:M.l,y1:Y(0),y2:Y(y1),stroke:"#9aa0a6"},svg);
+  const rl=txt(svg,0,0,stick?"MD, ft":"TVD, ft",{anchor:"middle",fs:9.5,fill:"#1f2937"});
+  rl.setAttribute("transform","translate(18,"+(M.t+(H-M.t-M.b)/2)+") rotate(-90)");
+  txt(svg,M.l,M.t-46,state.wellName,{fs:12,fill:"#1f2937"});
+  txt(svg,M.l,M.t-32,(subsea?"Subsea well · WD "+fmt(wd)+" ft":"Surface well")+" · "+(stick?"stick (MD)":"along trajectory"),{fs:9.5});
+
+  /* environment */
+  const topPt=scrAt(0);
+  if(subsea){
+    const ySea=Y(stick?0:0), yMud=stick?scrAt(wellheadMd)[1]:Y(wd);
+    el("rect",{x:M.l+2,y:ySea,width:W-M.l-M.r+40,height:Math.max(0,yMud-ySea),fill:"#eaf3fa"},svg);
+    /* waves */
+    let d="M"+(M.l+2)+" "+ySea;for(let x=M.l+2;x<W-M.r+40;x+=14)d+=" q7 -4 14 0";
+    el("path",{d,fill:"none",stroke:"#7fb3d9","stroke-width":1.4},svg);
+    txt(svg,W-M.r+34,ySea+12,"sea level",{anchor:"end",fs:9,fill:"#7fb3d9"});
+    /* mudline */
+    el("line",{x1:M.l+2,x2:W-M.r+42,y1:yMud,y2:yMud,stroke:"#8a6f4d","stroke-width":2},svg);
+    for(let x=M.l+6;x<W-M.r+40;x+=16)el("line",{x1:x,y1:yMud,x2:x-6,y2:yMud+6,stroke:"#8a6f4d"},svg);
+    txt(svg,W-M.r+34,yMud+16,"mudline "+fmt(wd)+" ft",{anchor:"end",fs:9,fill:"#8a6f4d"});
+    const wh=scrAt(wellheadMd);
+    /* riser */
+    if(state.riser){
+      el("line",{x1:topPt[0]-16,y1:ySea-24,x2:wh[0]-16,y2:wh[1]-14,stroke:"#9aa0a6","stroke-width":2.5},svg);
+      el("line",{x1:topPt[0]+16,y1:ySea-24,x2:wh[0]+16,y2:wh[1]-14,stroke:"#9aa0a6","stroke-width":2.5},svg);
+      txt(svg,topPt[0]+22,ySea+40,"riser",{fs:9});
+    }else{
+      txt(svg,topPt[0]+22,ySea+40,"riserless",{fs:9});
+    }
+    /* subsea tree + wellhead housing */
+    el("rect",{x:wh[0]-24,y:wh[1]-46,width:48,height:30,fill:"#6b7280",rx:2},svg);
+    el("rect",{x:wh[0]-30,y:wh[1]-16,width:60,height:16,fill:"#4b5563",rx:1},svg);
+    txt(svg,wh[0]+36,wh[1]-30,"subsea tree",{fs:9});
+    txt(svg,wh[0]+36,wh[1]-6,"18-3/4\" WH housing",{fs:9});
+  }else{
+    el("rect",{x:topPt[0]-26,y:topPt[1]-20,width:52,height:20,fill:"#4b5563",rx:1},svg);
+    el("rect",{x:topPt[0]-9,y:topPt[1]-56,width:18,height:36,fill:"#6b7280"},svg);
+    el("line",{x1:topPt[0]-22,y1:topPt[1]-44,x2:topPt[0]+22,y2:topPt[1]-44,stroke:"#6b7280","stroke-width":7},svg);
+    el("circle",{cx:topPt[0],cy:topPt[1]-44,r:5,fill:"#fff",stroke:"#4b5563","stroke-width":2},svg);
+    txt(svg,topPt[0]+30,topPt[1]-40,"surface tree",{fs:9});
+    txt(svg,topPt[0]+30,topPt[1]-8,"wellhead",{fs:9});
+    el("line",{x1:M.l+2,x2:W-M.r+42,y1:topPt[1],y2:topPt[1],stroke:"#8a6f4d","stroke-width":2},svg);
+  }
+
+  const strs=[...state.strings].filter(s=>isFinite(s.shoe)&&isFinite(s.top)).sort((a,b)=>b.od-a.od);
+  const deepShoe=Math.max(...strs.filter(s=>s.type!=="tubing").map(s=>s.shoe),0);
+  const tdMd=st[st.length-1].md;
+  const labels=[]; /* {y,text,pt,color} for right-side stack */
+
+  /* open hole beyond deepest shoe */
+  if(tdMd>deepShoe+1){
+    const holeStr=strs.find(s=>s.shoe===deepShoe);
+    const hw=halfW(holeStr&&holeStr.hole?holeStr.hole:8.5)+2;
+    const seg=sub(deepShoe,tdMd);
+    [1,-1].forEach(sgn=>{
+      const o=offsetPolyline(seg,hw*sgn);
+      el("polyline",{points:poly(o),fill:"none",stroke:"#9aa0a6","stroke-width":1.4,"stroke-dasharray":"5 4"},svg);
+    });
+    labels.push({md:tdMd,pt:scrAt(tdMd),text:"TD "+depthLbl(st,tdMd)+" · open hole",color:"#6b7280"});
+  }
+
+  /* cement, casing bodies, shoes, hangers */
+  strs.forEach(s=>{
+    const w=halfW(s.od);
+    const isTub=s.type==="tubing";
+    /* cement */
+    if(!isTub&&isFinite(s.toc)&&s.toc<s.shoe&&isFinite(s.hole)){
+      const hw=Math.min(halfW(s.hole),w+9);
+      const seg=sub(Math.max(s.toc,s.top),s.shoe);
+      [1,-1].forEach(sgn=>{
+        const a=offsetPolyline(seg,w*sgn),b=offsetPolyline(seg,(w+Math.max(4,hw-w))*sgn).reverse();
+        el("polygon",{points:poly(a.concat(b)),fill:"url(#cem)",stroke:"#8a7f66","stroke-width":.5,opacity:.9},svg);
+      });
+    }
+  });
+  strs.forEach(s=>{
+    const w=halfW(s.od), isTub=s.type==="tubing";
+    const seg=sub(s.top,s.shoe);
+    [1,-1].forEach(sgn=>{
+      const o=offsetPolyline(seg,w*sgn);
+      el("polyline",{points:poly(o),fill:"none",stroke:isTub?"#1d6fb8":"#4b5563","stroke-width":isTub?2:2.6},svg);
+    });
+    const sp=scrAt(s.shoe);
+    /* tangent at shoe for oriented symbols */
+    const sp2=scrAt(Math.max(0,s.shoe-60));
+    let tx=sp[0]-sp2[0],ty=sp[1]-sp2[1];const L=Math.hypot(tx,ty)||1;tx/=L;ty/=L;
+    const nx=-ty,nyv=tx;
+    if(!isTub){
+      [1,-1].forEach(sgn=>{ /* standard shoe: flat outer edge at shoe depth, apex down-path at casing wall */
+        const p1=[sp[0]+nx*w*sgn, sp[1]+nyv*w*sgn];                      /* casing wall @ shoe */
+        const p2=[p1[0]+nx*10*sgn, p1[1]+nyv*10*sgn];                    /* outward, perpendicular to axis */
+        const p3=[p1[0]+tx*13, p1[1]+ty*13];                             /* down along wellbore, on the wall */
+        el("polygon",{points:poly([p1,p2,p3]),fill:"#1f2937"},svg);
+      });
+      labels.push({md:s.shoe,pt:sp,text:s.od+"\" shoe @ "+depthLbl(st,s.shoe),color:"#1f2937"});
+    }else{
+      /* production packer rotated to local tubing inclination */
+      const ph=5, pw2=w+4;
+      el("polygon",{points:poly([
+        [sp[0]-tx*ph-nx*pw2, sp[1]-ty*ph-nyv*pw2],
+        [sp[0]-tx*ph+nx*pw2, sp[1]-ty*ph+nyv*pw2],
+        [sp[0]+tx*ph+nx*pw2, sp[1]+ty*ph+nyv*pw2],
+        [sp[0]+tx*ph-nx*pw2, sp[1]+ty*ph-nyv*pw2]]),fill:"#1d6fb8"},svg);
+      labels.push({md:s.shoe,pt:sp,text:"Packer / EOT @ "+depthLbl(st,s.shoe),color:"#1d6fb8"});
+    }
+    /* liner / tieback hanger: solid black box at top of liner, oriented to wellbore */
+    if((s.hanger==="liner"||s.hanger==="tieback")&&s.top>wellheadMd+1){
+      const hp=scrAt(s.top), hp2=scrAt(Math.max(0,s.top-60));
+      let htx=hp[0]-hp2[0],hty=hp[1]-hp2[1];const HL=Math.hypot(htx,hty)||1;htx/=HL;hty/=HL;
+      const hnx=-hty,hny=htx;
+      [1,-1].forEach(sgn=>{
+        const a=w*sgn, b=(w+7)*sgn, e=9;
+        el("polygon",{points:poly([
+          [hp[0]-htx*e+hnx*a, hp[1]-hty*e+hny*a],
+          [hp[0]-htx*e+hnx*b, hp[1]-hty*e+hny*b],
+          [hp[0]+htx*e+hnx*b, hp[1]+hty*e+hny*b],
+          [hp[0]+htx*e+hnx*a, hp[1]+hty*e+hny*a]]),fill:"#1f2937"},svg);
+      });
+      labels.push({md:s.top,pt:hp,text:HANGERS[s.hanger]+(s.comment?" ("+s.comment+")":"")+" @ "+depthLbl(st,s.top),color:"#1f2937"});
+    }
+    if(isFinite(s.toc)&&!isTub&&s.toc<s.shoe)
+      labels.push({md:s.toc,pt:scrAt(s.toc),text:"TOC "+s.od+"\" — "+depthLbl(st,s.toc),color:"#8a7f66"});
+  });
+
+  /* perforations on reservoir section */
+  const maxInc=Math.max(...st.map(r=>r.inc));
+  const perfFrom=maxInc>60? deepShoe+(tdMd-deepShoe)*0.15 : Math.max(deepShoe, tdMd-400);
+  const perfEnd=tdMd, prod=strs.find(s=>s.type==="liner")||strs.find(s=>s.type==="production");
+  const pw=(prod?halfW(prod.od):10)+4;
+  for(let m=perfFrom;m<perfEnd;m+=Math.max(60,(perfEnd-perfFrom)/14)){
+    const p=scrAt(m),p2=scrAt(m-50);
+    let tx=p[0]-p2[0],ty=p[1]-p2[1];const L=Math.hypot(tx,ty)||1;tx/=L;ty/=L;
+    const nx=-ty,nyv=tx;
+    [1,-1].forEach(sgn=>{
+      el("line",{x1:p[0]+nx*pw*sgn,y1:p[1]+nyv*pw*sgn,x2:p[0]+nx*(pw+8)*sgn,y2:p[1]+nyv*(pw+8)*sgn,stroke:"#b91c1c","stroke-width":1.6},svg);
+    });
+  }
+  labels.push({md:(perfFrom+perfEnd)/2,pt:scrAt((perfFrom+perfEnd)/2),text:"Reservoir / perforated interval",color:"#b91c1c"});
+
+  /* right-side label stack with leaders */
+  labels.sort((a,b)=>a.pt[1]-b.pt[1]);
+  const lx=W-M.r+16; let lastY=-1e9;
+  labels.forEach(L=>{
+    let y=Math.max(L.pt[1],lastY+15); lastY=y;
+    el("line",{x1:L.pt[0]+6,y1:L.pt[1],x2:lx-4,y2:y,stroke:L.color,"stroke-width":.7,opacity:.55},svg);
+    txt(svg,lx,y+3,L.text,{fs:9.5,fill:L.color});
+  });
+}
+function interpFindMdAtTvd(st,tvd){
+  for(let i=1;i<st.length;i++){
+    if(st[i].tvd>=tvd){
+      const p=st[i-1],c=st[i],f=(tvd-p.tvd)/Math.max(1e-9,c.tvd-p.tvd);
+      return p.md+(c.md-p.md)*f;
+    }
+  }
+  return null;
+}
+
+/* ============ TABLES ============ */
+function buildSurveyTable(){
+  const tb=document.querySelector("#tblSurvey tbody");tb.innerHTML="";
+  const st=computeStations();
+  state.surveys.sort((a,b)=>a.md-b.md);
+  state.surveys.forEach((r,i)=>{
+    const c=st[i]||{};
+    const tr=document.createElement("tr");
+    tr.innerHTML=
+      `<td><input data-i="${i}" data-k="md" type="number" step="any" value="${r.md}"></td>`+
+      `<td><input data-i="${i}" data-k="inc" type="number" step="any" value="${r.inc}"></td>`+
+      `<td><input data-i="${i}" data-k="azi" type="number" step="any" value="${r.azi}"></td>`+
+      `<td class="ro">${fmt(c.tvd)}</td><td class="ro">${fmt(c.ns)}</td><td class="ro">${fmt(c.ew)}</td>`+
+      `<td class="ro">${fmt(c.vs)}</td><td class="ro" style="color:${dlsColor(c.dls||0)}">${(c.dls||0).toFixed(2)}</td>`+
+      `<td><button class="rowbtn" data-del="${i}">✕</button></td>`;
+    tb.appendChild(tr);
+  });
+}
+function buildStringsTable(){
+  const tb=document.querySelector("#tblStrings tbody");tb.innerHTML="";
+  state.strings.forEach((s,i)=>{
+    const tr=document.createElement("tr");
+    tr.innerHTML=
+      `<td><input data-i="${i}" data-k="name" value="${(s.name||"").replace(/"/g,"&quot;")}" style="min-width:120px"></td>`+
+      `<td><select data-i="${i}" data-k="type">${TYPES.map(t=>`<option ${t===s.type?"selected":""}>${t}</option>`).join("")}</select></td>`+
+      `<td><input data-i="${i}" data-k="od" type="number" step="any" value="${s.od??""}"></td>`+
+      `<td><input data-i="${i}" data-k="hole" type="number" step="any" value="${s.hole??""}"></td>`+
+      `<td><select data-i="${i}" data-k="hanger">${Object.keys(HANGERS).map(h=>`<option value="${h}" ${h===s.hanger?"selected":""}>${HANGERS[h]}</option>`).join("")}</select></td>`+
+      `<td><input data-i="${i}" data-k="top" type="number" step="any" value="${s.top??""}"></td>`+
+      `<td><input data-i="${i}" data-k="shoe" type="number" step="any" value="${s.shoe??""}"></td>`+
+      `<td><input data-i="${i}" data-k="toc" type="number" step="any" value="${s.toc??""}"></td>`+
+      `<td><input data-i="${i}" data-k="comment" value="${(s.comment||"").replace(/"/g,"&quot;")}" style="min-width:110px"></td>`+
+      `<td style="white-space:nowrap"><button class="rowbtn" data-up="${i}">↑</button><button class="rowbtn" data-dn="${i}">↓</button><button class="rowbtn" data-dels="${i}">✕</button></td>`;
+    tb.appendChild(tr);
+  });
+}
+
+/* ============ VALIDATION ============ */
+function validate(){
+  const w=[];
+  const st=computeStations(), td=st.length?st[st.length-1].md:0;
+  const sv=state.surveys;
+  for(let i=1;i<sv.length;i++)if(sv[i].md===sv[i-1].md)w.push("Duplicate survey MD at "+fmt(sv[i].md)+" ft.");
+  const cas=state.strings.filter(s=>s.type!=="tubing"&&isFinite(s.shoe)).sort((a,b)=>b.od-a.od);
+  for(let i=1;i<cas.length;i++)if(cas[i].shoe<=cas[i-1].shoe)w.push(cas[i].name+": shoe ("+fmt(cas[i].shoe)+") should be deeper than "+cas[i-1].name+" shoe ("+fmt(cas[i-1].shoe)+").");
+  state.strings.forEach(s=>{
+    if(isFinite(s.top)&&isFinite(s.shoe)&&s.top>=s.shoe)w.push(s.name+": top of hanger must be above shoe.");
+    if(isFinite(s.toc)&&isFinite(s.shoe)&&s.toc>s.shoe)w.push(s.name+": TOC below shoe.");
+    if(isFinite(s.shoe)&&s.shoe>td)w.push(s.name+": shoe ("+fmt(s.shoe)+") deeper than survey TD ("+fmt(td)+").");
+    if(isFinite(s.od)&&isFinite(s.hole)&&s.od>=s.hole)w.push(s.name+": OD ≥ hole size.");
+  });
+  const box=document.getElementById("warnings");
+  box.style.display=w.length?"block":"none";
+  box.textContent=w.map(x=>"⚠ "+x).join("\n");
+}
+
+/* ============ EXPORTS ============ */
+function download(name,blob){
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+}
+function svgBlob(id){
+  const svg=document.getElementById(id).cloneNode(true);
+  svg.setAttribute("xmlns",NS);
+  svg.querySelectorAll("text").forEach(t=>t.setAttribute("font-family","Menlo,Consolas,monospace"));
+  return new Blob([new XMLSerializer().serializeToString(svg)],{type:"image/svg+xml"});
+}
+function exportPng(id){
+  const svgEl=document.getElementById(id);
+  const w=+svgEl.getAttribute("width"),h=+svgEl.getAttribute("height");
+  const url=URL.createObjectURL(svgBlob(id));
+  const img=new Image();
+  img.onload=()=>{
+    const c=document.createElement("canvas");c.width=w*2;c.height=h*2;
+    const ctx=c.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,c.width,c.height);
+    ctx.scale(2,2);ctx.drawImage(img,0,0);
+    c.toBlob(b=>download(id+".png",b),"image/png");
+    URL.revokeObjectURL(url);
+  };
+  img.src=url;
+}
+
+/* ============ RENDER + EVENTS ============ */
+function renderAll(rebuildTables=true){
+  if(rebuildTables){buildSurveyTable();buildStringsTable();}
+  validate();drawTraj();drawSchem();
+  document.getElementById("wdCtl").style.display=state.wellType==="subsea"?"flex":"none";
+  document.getElementById("riserCtl").style.display=state.wellType==="subsea"?"flex":"none";
+  document.getElementById("stamp").textContent=
+    state.wellName+" · WellSketch · "+new Date().toISOString().slice(0,10)+" · minimum curvature · imperial units (ft, in) · radial scale exaggerated, vertical to scale";
+}
+document.getElementById("tblSurvey").addEventListener("input",e=>{
+  const i=e.target.dataset.i,k=e.target.dataset.k;if(i==null)return;
+  state.surveys[i][k]=parseFloat(e.target.value);
+  validate();drawTraj();drawSchem();
+});
+document.getElementById("tblSurvey").addEventListener("change",()=>renderAll());
+document.getElementById("tblStrings").addEventListener("input",e=>{
+  const i=e.target.dataset.i,k=e.target.dataset.k;if(i==null)return;
+  const v=e.target.value;
+  state.strings[i][k]=(k==="name"||k==="comment"||k==="type"||k==="hanger")?v:parseFloat(v);
+  validate();drawTraj();drawSchem();
+});
+document.body.addEventListener("click",e=>{
+  const t=e.target;
+  if(t.dataset.del!=null){state.surveys.splice(+t.dataset.del,1);renderAll();}
+  if(t.dataset.dels!=null){state.strings.splice(+t.dataset.dels,1);renderAll();}
+  if(t.dataset.up!=null){const i=+t.dataset.up;if(i>0){[state.strings[i-1],state.strings[i]]=[state.strings[i],state.strings[i-1]];renderAll();}}
+  if(t.dataset.dn!=null){const i=+t.dataset.dn;if(i<state.strings.length-1){[state.strings[i+1],state.strings[i]]=[state.strings[i],state.strings[i+1]];renderAll();}}
+  if(t.dataset.export){const fn=t.dataset.export==="svg"?()=>download(t.dataset.target+".svg",svgBlob(t.dataset.target)):()=>exportPng(t.dataset.target);fn();}
+});
+document.getElementById("addSurvey").onclick=()=>{
+  const last=state.surveys[state.surveys.length-1]||{md:0,inc:0,azi:0};
+  state.surveys.push({md:(last.md||0)+100,inc:last.inc||0,azi:last.azi||0});renderAll();
+};
+document.getElementById("addString").onclick=()=>{
+  state.strings.push({name:"New string",type:"intermediate",od:9.625,hole:12.25,hanger:"wellhead",top:0,shoe:1000,toc:800,comment:""});renderAll();
+};
+/* Excel paste into survey table */
+document.getElementById("tblSurvey").addEventListener("paste",e=>{
+  const text=(e.clipboardData||window.clipboardData).getData("text");
+  if(!/\t|\n/.test(text))return;
+  e.preventDefault();
+  const rows=text.trim().split(/\r?\n/).map(r=>r.split(/\t|,/).map(Number)).filter(r=>r.length>=3&&r.every(isFinite));
+  if(!rows.length)return;
+  state.surveys=rows.map(r=>({md:r[0],inc:r[1],azi:r[2]}));
+  renderAll();
+});
+/* header controls */
+[["wellName","wellName","value"],["wellType","wellType","value"],["waterDepth","waterDepth","valueAsNumber"],
+ ["depthRef","depthRef","value"]].forEach(([id,key,prop])=>{
+  document.getElementById(id).addEventListener("input",e=>{state[key]=prop==="valueAsNumber"?(+e.target.value||0):e.target.value;renderAll(false);});
+});
+document.getElementById("riser").addEventListener("change",e=>{state.riser=e.target.checked;renderAll(false);});
+document.getElementById("vsAzi").addEventListener("input",e=>{state.vsAzi=e.target.value===""?null:+e.target.value;renderAll();});
+document.querySelectorAll("#trajSeg button").forEach(b=>b.onclick=()=>{
+  state.trajView=b.dataset.v;
+  document.querySelectorAll("#trajSeg button").forEach(x=>x.classList.toggle("on",x===b));drawTraj();
+});
+document.querySelectorAll("#schemSeg button").forEach(b=>b.onclick=()=>{
+  state.schemMode=b.dataset.v;
+  document.querySelectorAll("#schemSeg button").forEach(x=>x.classList.toggle("on",x===b));drawSchem();
+});
+document.getElementById("btnJsonOut").onclick=()=>{
+  const out={...state};
+  download((state.wellName||"well").replace(/[^\w-]+/g,"_")+".wellsketch.json",
+    new Blob([JSON.stringify(out,null,2)],{type:"application/json"}));
+};
+document.getElementById("btnJsonIn").onclick=()=>document.getElementById("fileIn").click();
+document.getElementById("fileIn").addEventListener("change",e=>{
+  const f=e.target.files[0];if(!f)return;
+  const r=new FileReader();
+  r.onload=()=>{try{
+    const d=JSON.parse(r.result);
+    if(!Array.isArray(d.surveys)||!Array.isArray(d.strings))throw 0;
+    Object.assign(state,d);
+    document.getElementById("wellName").value=state.wellName||"";
+    document.getElementById("wellType").value=state.wellType;
+    document.getElementById("waterDepth").value=state.waterDepth;
+    document.getElementById("riser").checked=!!state.riser;
+    document.getElementById("vsAzi").value=state.vsAzi??"";
+    document.getElementById("depthRef").value=state.depthRef;
+    renderAll();
+  }catch{alert("Not a valid WellSketch JSON file.");}};
+  r.readAsText(f);
+  e.target.value="";
+});
+document.getElementById("btnPrint").onclick=()=>window.print();
+
+renderAll();
+</script>
+</body>
+</html>

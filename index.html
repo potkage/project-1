@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Wellbore Trajectory Viewer</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="header-inner">
+        <div class="logo">
+          <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+            <path d="M14 2 C14 2, 6 8, 6 16 C6 22, 10 26, 14 26" stroke="#4fc3f7" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+            <path d="M14 2 C14 2, 22 10, 20 18 C18 24, 14 26, 14 26" stroke="#81d4fa" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+            <circle cx="14" cy="2" r="2.5" fill="#4fc3f7"/>
+            <circle cx="14" cy="26" r="2.5" fill="#4fc3f7"/>
+          </svg>
+          <span>Trajectory Viewer</span>
+        </div>
+        <span class="header-sub">Wellbore Survey Visualization</span>
+      </div>
+    </header>
+
+    <main class="main">
+      <!-- Input Panel -->
+      <section class="panel input-panel">
+        <h2 class="panel-title">Survey Data Input</h2>
+
+        <div class="input-tabs">
+          <button class="tab-btn active" data-tab="file">File Upload</button>
+          <button class="tab-btn" data-tab="paste">Paste / Clipboard</button>
+        </div>
+
+        <!-- File Upload Tab -->
+        <div class="tab-content active" id="tab-file">
+          <div class="drop-zone" id="dropZone">
+            <svg class="drop-icon" viewBox="0 0 48 48" fill="none">
+              <path d="M24 4 L24 30" stroke="#4fc3f7" stroke-width="3" stroke-linecap="round"/>
+              <path d="M14 20 L24 30 L34 20" stroke="#4fc3f7" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M8 36 L8 42 L40 42 L40 36" stroke="#546e7a" stroke-width="2.5" stroke-linecap="round"/>
+            </svg>
+            <p class="drop-text">Drag & drop your survey file here</p>
+            <p class="drop-sub">or</p>
+            <label class="btn-upload">
+              Browse File
+              <input type="file" id="fileInput" accept=".csv,.txt,.xlsx,.xls" hidden>
+            </label>
+            <p class="drop-formats">CSV · TXT · Excel (.xlsx / .xls)</p>
+          </div>
+        </div>
+
+        <!-- Paste Tab -->
+        <div class="tab-content" id="tab-paste">
+          <div class="paste-area-wrap">
+            <label class="paste-label">Paste survey data (MD, INC, AZI columns)</label>
+            <textarea id="pasteArea" class="paste-area" placeholder="MD    INC    AZI&#10;0     0.0    0.0&#10;100   2.5    45.0&#10;200   5.0    90.0&#10;..."></textarea>
+          </div>
+          <div class="paste-actions">
+            <select id="delimSelect" class="select-sm">
+              <option value="auto">Auto-detect delimiter</option>
+              <option value="\t">Tab</option>
+              <option value=",">Comma</option>
+              <option value=";">Semicolon</option>
+              <option value=" ">Space</option>
+            </select>
+            <button id="parsePasteBtn" class="btn-primary">Parse Data</button>
+          </div>
+        </div>
+
+        <!-- Column Mapping -->
+        <div class="col-map hidden" id="colMap">
+          <h3 class="col-map-title">Column Mapping</h3>
+          <p class="col-map-sub">Confirm or adjust column assignments:</p>
+          <div class="col-map-grid">
+            <div class="col-map-row">
+              <label>Measured Depth (MD)</label>
+              <select id="colMD" class="select-sm"></select>
+            </div>
+            <div class="col-map-row">
+              <label>Inclination (INC)</label>
+              <select id="colINC" class="select-sm"></select>
+            </div>
+            <div class="col-map-row">
+              <label>Azimuth (AZI)</label>
+              <select id="colAZI" class="select-sm"></select>
+            </div>
+          </div>
+          <button id="drawBtn" class="btn-primary btn-draw">Draw Trajectory</button>
+        </div>
+
+        <div class="status-bar" id="statusBar"></div>
+      </section>
+
+      <!-- Charts Section -->
+      <section class="panel charts-panel hidden" id="chartsPanel">
+        <div class="charts-header">
+          <h2 class="panel-title">Trajectory Visualization</h2>
+          <div class="chart-controls">
+            <button class="view-btn active" data-view="3d">3D View</button>
+            <button class="view-btn" data-view="tvd-ns">TVD vs N/S</button>
+            <button class="view-btn" data-view="tvd-ew">TVD vs E/W</button>
+            <button class="view-btn" data-view="plan">Plan View</button>
+            <button class="view-btn" data-view="all">All Views</button>
+          </div>
+        </div>
+
+        <div class="chart-container" id="chartContainer">
+          <div id="chart3d" class="chart-view active"></div>
+          <div id="chartTvdNs" class="chart-view hidden"></div>
+          <div id="chartTvdEw" class="chart-view hidden"></div>
+          <div id="chartPlan" class="chart-view hidden"></div>
+          <div id="chartAll" class="chart-view hidden chart-grid"></div>
+        </div>
+
+        <!-- Stats Bar -->
+        <div class="stats-bar" id="statsBar"></div>
+      </section>
+
+      <!-- Data Table -->
+      <section class="panel table-panel hidden" id="tablePanel">
+        <div class="table-header">
+          <h2 class="panel-title">Survey Table</h2>
+          <button id="exportBtn" class="btn-secondary">Export CSV</button>
+        </div>
+        <div class="table-scroll">
+          <table id="surveyTable" class="survey-table">
+            <thead></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="trajectory.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
